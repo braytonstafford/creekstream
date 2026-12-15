@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import { GaTracker } from "@/components/GaTracker";
-import { getGaMeasurementId, getGscVerification } from "@/lib/env";
+import { getGscVerification } from "@/lib/env";
+import { getGaMeasurementId } from "@/lib/ga";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 

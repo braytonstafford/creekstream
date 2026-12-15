@@ -3,11 +3,11 @@ import { afterEach, describe, test } from "node:test";
 import {
   assertPageViewPayloadSafe,
   buildPageViewPayload,
+  getGaMeasurementId,
   parseMeasurementId,
   type PageViewPayload,
   type SanitizedPath,
 } from "@/lib/ga";
-import { getGaMeasurementId } from "@/lib/env";
 import { SITE } from "@/lib/site";
 
 afterEach(() => {

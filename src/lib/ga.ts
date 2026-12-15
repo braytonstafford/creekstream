@@ -1,4 +1,4 @@
-const GA_PAGE_TITLE = "Creekstream";
+import { SITE } from "@/lib/site";
 
 /** Non-empty GA4 id matching G- + alphanumerics. Construct only via parseMeasurementId. */
 export type MeasurementId = string & { readonly __brand: "MeasurementId" };
@@ -112,7 +112,7 @@ export function buildPageViewPayload(input: PageViewInput): PageViewPayload {
   const page_location = `${origin}${path}`;
   const page_referrer = sanitizeReferrerOrigin(input.documentReferrer);
   const payload: PageViewPayload = {
-    page_title: GA_PAGE_TITLE,
+    page_title: SITE.name,
     page_path: path,
     page_location,
   };
@@ -120,6 +120,11 @@ export function buildPageViewPayload(input: PageViewInput): PageViewPayload {
     payload.page_referrer = page_referrer;
   }
   return payload;
+}
+
+/** Optional GA4 measurement id. Empty / unset → undefined (layout no-ops). */
+export function getGaMeasurementId(): MeasurementId | undefined {
+  return parseMeasurementId(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID);
 }
 
 /**
