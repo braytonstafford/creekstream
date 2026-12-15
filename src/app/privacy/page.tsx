@@ -31,6 +31,13 @@ export default function PrivacyPage() {
             Links and optional embeds may load content from X, Rumble, or YouTube. Those
             services have their own privacy practices when you visit or interact with them.
           </p>
+          <h2>Analytics</h2>
+          <p>
+            When enabled via deploy configuration, this site uses Google Analytics 4 (GA4)
+            and records pageviews only. Google signals and ad personalization are turned
+            off, and Consent Mode defaults deny ad storage, ad user data, ad personalization,
+            and analytics storage. Google may still receive cookieless pings in that state.
+          </p>
           <h2>Contact</h2>
           <p>
             Questions about privacy:{" "}
