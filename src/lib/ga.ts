@@ -27,9 +27,25 @@ export type PageViewPayload = {
 
 const MEASUREMENT_ID_RE = /^G-[A-Z0-9]+$/i;
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-const TOKEN_SEGMENT_RE =
-  /^(?:[A-Za-z0-9_-]{16,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HEX_TOKEN_RE = /^[0-9a-f]{16,}$/i;
 const JWT_LIKE_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+/** Lowercase kebab slugs (readable), even when long. */
+const KEBAB_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
+
+const CONSENT_DEFAULT = {
+  ad_storage: "denied",
+  ad_user_data: "denied",
+  ad_personalization: "denied",
+  analytics_storage: "denied",
+} as const;
+
+const GA_CONFIG = {
+  send_page_view: false,
+  allow_google_signals: false,
+  allow_ad_personalization_signals: false,
+} as const;
 
 function isEmailLike(value: string): boolean {
   return EMAIL_RE.test(value) || value.includes("@");
@@ -38,7 +54,18 @@ function isEmailLike(value: string): boolean {
 function isTokenLikeSegment(segment: string): boolean {
   if (!segment) return false;
   if (JWT_LIKE_RE.test(segment)) return true;
-  if (TOKEN_SEGMENT_RE.test(segment)) return true;
+  if (UUID_RE.test(segment)) return true;
+  if (HEX_TOKEN_RE.test(segment)) return true;
+  if (!/^[A-Za-z0-9_-]{16,}$/.test(segment)) return false;
+  if (KEBAB_SLUG_RE.test(segment)) return false;
+
+  const hasUpper = /[A-Z]/.test(segment);
+  const hasLower = /[a-z]/.test(segment);
+  const hasDigit = /\d/.test(segment);
+
+  if (hasUpper && hasLower && hasDigit) return true;
+  if (hasUpper && hasLower && segment.length >= 20) return true;
+  if (hasDigit && (hasUpper || hasLower) && !segment.includes("-")) return true;
   return false;
 }
 
@@ -62,7 +89,9 @@ function stripQueryAndHash(raw: string): string {
 export function parseMeasurementId(
   raw: string | undefined,
 ): MeasurementId | undefined {
-  const trimmed = (raw ?? "").trim();
+  if (raw === undefined) return undefined;
+  if (/[\r\n]/.test(raw)) return undefined;
+  const trimmed = raw.trim();
   if (!trimmed) return undefined;
   if (!MEASUREMENT_ID_RE.test(trimmed)) return undefined;
   return trimmed as MeasurementId;
@@ -125,6 +154,22 @@ export function buildPageViewPayload(input: PageViewInput): PageViewPayload {
 /** Optional GA4 measurement id. Empty / unset → undefined (layout no-ops). */
 export function getGaMeasurementId(): MeasurementId | undefined {
   return parseMeasurementId(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID);
+}
+
+/**
+ * Full inline gtag bootstrap: dataLayer stub, Consent Mode v2 Advanced default
+ * (all denied), then config with send_page_view false and ad signals off.
+ */
+export function buildGtagInitScript(measurementId: MeasurementId): string {
+  const consentJson = JSON.stringify(CONSENT_DEFAULT);
+  const configJson = JSON.stringify(GA_CONFIG);
+  return (
+    `window.dataLayer=window.dataLayer||[];` +
+    `function gtag(){dataLayer.push(arguments);}` +
+    `gtag('js',new Date());` +
+    `gtag('consent','default',${consentJson});` +
+    `gtag('config','${measurementId}',${configJson});`
+  );
 }
 
 /**
