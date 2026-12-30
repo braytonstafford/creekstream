@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PR runs only; keep in-progress main checks to completion.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    # Same-repo PRs and pushes to main only. Fork PRs can still rewrite their
+    # workflow copy, so ARC runner-group / fork-approval settings remain the
+    # real control; this condition only skips ordinary fork heads.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: arc-creekstream
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.24.0"
+          architecture: arm64
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Test
+        run: |
+          if node -e 'process.exit(require("./package.json").scripts?.test ? 0 : 1)'; then
+            npm test
+          else
+            echo "No test script in package.json; skipping."
+          fi
+
+      - name: Build
+        run: npm run build
+
+      - name: Cleanup workspace
+        if: always()
+        run: |
+          # Best-effort if the ARC pod is not ephemeral; no-op harm on ephemeral.
+          git clean -ffdx || true
+          git reset --hard HEAD || true
